@@ -45,7 +45,7 @@ interface ActiveRunResult {
   prompt: string;
   rawResponse: string;
   ideas: GeneratedIdea[];
-  providerUsed: 'ollama' | 'gemini-fallback';
+  providerUsed: 'ollama' | 'openrouter' | 'gemini-fallback';
   durationMs: number;
 }
 
@@ -57,6 +57,7 @@ export function GeneratorView({ onOpenSettings, onOpenHistory }: GeneratorViewPr
     settings,
     templates,
     addHistorySession,
+    sessionOpenRouterKey,
   } = useIdeation();
 
   const [streamingText, setStreamingText] = useState<string>('');
@@ -84,6 +85,7 @@ export function GeneratorView({ onOpenSettings, onOpenHistory }: GeneratorViewPr
 
       const streamResult = await streamGenerateIdeas(prompt, settings, {
         signal: controller.signal,
+        sessionOpenRouterKey,
         onToken: (_token, accumulated) => {
           setStreamingText(accumulated);
         },
@@ -93,6 +95,11 @@ export function GeneratorView({ onOpenSettings, onOpenHistory }: GeneratorViewPr
         streamResult.rawResponse,
         strategyState.selected,
       );
+
+      const activeModelLabel =
+        streamResult.providerUsed === 'openrouter'
+          ? settings.openrouterModel
+          : settings.model;
 
       const session: GenerationSession = {
         id:
@@ -105,7 +112,7 @@ export function GeneratorView({ onOpenSettings, onOpenHistory }: GeneratorViewPr
         prompt,
         rawResponse: streamResult.rawResponse,
         ideas: parsedIdeas,
-        model: settings.model,
+        model: activeModelLabel,
         providerUsed: streamResult.providerUsed,
         durationMs: streamResult.durationMs,
       };
@@ -154,6 +161,9 @@ export function GeneratorView({ onOpenSettings, onOpenHistory }: GeneratorViewPr
     ? parseIdeasFromMarkdown(streamingText, strategyState.selected)
     : completedResult?.ideas ?? [];
 
+  const headerModelName =
+    settings.providerMode === 'openrouter' ? settings.openrouterModel : settings.model;
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -172,7 +182,15 @@ export function GeneratorView({ onOpenSettings, onOpenHistory }: GeneratorViewPr
             onClick={onOpenSettings}
             className="underline-offset-4 hover:text-slate-900 hover:underline dark:hover:text-slate-200 cursor-pointer"
           >
-            {settings.model}
+            {headerModelName}
+          </button>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="underline-offset-4 hover:text-slate-900 hover:underline dark:hover:text-slate-200 cursor-pointer"
+          >
+            Detect Environment
           </button>
           <span aria-hidden="true">·</span>
           <button
@@ -335,7 +353,9 @@ export function GeneratorView({ onOpenSettings, onOpenHistory }: GeneratorViewPr
                   {(completedResult.durationMs / 1000).toFixed(1)}s ·{' '}
                   {completedResult.providerUsed === 'ollama'
                     ? `Local Ollama (${settings.model})`
-                    : 'Cloud Stream Fallback'}
+                    : completedResult.providerUsed === 'openrouter'
+                      ? `OpenRouter (${settings.openrouterModel})`
+                      : 'Cloud Stream Fallback'}
                 </p>
               )}
             </div>

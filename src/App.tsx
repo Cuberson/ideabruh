@@ -16,11 +16,29 @@ const queryClient = new QueryClient({
   },
 });
 
+const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+
+function stripBasePath(pathname: string): string {
+  if (BASE_PATH && pathname.startsWith(BASE_PATH)) {
+    const stripped = pathname.slice(BASE_PATH.length);
+    return stripped || '/';
+  }
+  return pathname || '/';
+}
+
+function withBasePath(route: AppRoute): string {
+  if (!BASE_PATH) {
+    return route;
+  }
+  return route === '/' ? `${BASE_PATH}/` : `${BASE_PATH}${route}`;
+}
+
 function resolveRouteFromPath(pathname: string): AppRoute {
-  if (pathname === '/history') {
+  const clean = stripBasePath(pathname);
+  if (clean === '/history') {
     return '/history';
   }
-  if (pathname === '/settings') {
+  if (clean === '/settings') {
     return '/settings';
   }
   return '/';
@@ -40,8 +58,9 @@ export default function App() {
   }, []);
 
   const navigate = useCallback((nextRoute: AppRoute) => {
-    if (window.location.pathname !== nextRoute) {
-      window.history.pushState(null, '', nextRoute);
+    const targetUrl = withBasePath(nextRoute);
+    if (window.location.pathname !== targetUrl) {
+      window.history.pushState(null, '', targetUrl);
     }
     setRoute(nextRoute);
   }, []);

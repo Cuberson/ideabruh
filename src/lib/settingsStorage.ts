@@ -2,10 +2,12 @@ import type { ModelSettings, ThemeMode } from '../types/ideation';
 
 export const SETTINGS_STORAGE_KEY = 'ventureforge_model_settings_v1';
 export const THEME_STORAGE_KEY = 'ventureforge_theme_v1';
+export const SCAN_PERMISSION_STORAGE_KEY = 'ventureforge_scan_permission_v1';
 
 export const DEFAULT_MODEL_SETTINGS: ModelSettings = {
   endpoint: 'http://localhost:11434',
   model: 'llama3.1:8b-instruct-q4_K_M',
+  openrouterModel: 'meta-llama/llama-3.1-8b-instruct:free',
   temperature: 0.7,
   timeoutMs: 120_000,
   providerMode: 'auto',
@@ -30,6 +32,10 @@ export function loadModelSettings(): ModelSettings {
         typeof parsed.model === 'string' && parsed.model.trim()
           ? parsed.model.trim()
           : DEFAULT_MODEL_SETTINGS.model,
+      openrouterModel:
+        typeof parsed.openrouterModel === 'string' && parsed.openrouterModel.trim()
+          ? parsed.openrouterModel.trim()
+          : DEFAULT_MODEL_SETTINGS.openrouterModel,
       temperature:
         typeof parsed.temperature === 'number' &&
         parsed.temperature >= 0 &&
@@ -41,7 +47,9 @@ export function loadModelSettings(): ModelSettings {
           ? parsed.timeoutMs
           : DEFAULT_MODEL_SETTINGS.timeoutMs,
       providerMode:
-        parsed.providerMode === 'ollama-only' || parsed.providerMode === 'auto'
+        parsed.providerMode === 'ollama-only' ||
+        parsed.providerMode === 'openrouter' ||
+        parsed.providerMode === 'auto'
           ? parsed.providerMode
           : DEFAULT_MODEL_SETTINGS.providerMode,
     };
@@ -56,6 +64,32 @@ export function saveModelSettings(settings: ModelSettings): void {
   }
   try {
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadScanPermission(): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return false;
+  }
+  try {
+    return window.localStorage.getItem(SCAN_PERMISSION_STORAGE_KEY) === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+export function saveScanPermission(granted: boolean): void {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return;
+  }
+  try {
+    if (granted) {
+      window.localStorage.setItem(SCAN_PERMISSION_STORAGE_KEY, 'granted');
+    } else {
+      window.localStorage.removeItem(SCAN_PERMISSION_STORAGE_KEY);
+    }
   } catch {
     // Ignore storage quota errors
   }

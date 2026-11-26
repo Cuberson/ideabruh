@@ -10,8 +10,10 @@ import {
   applyThemeClass,
   DEFAULT_MODEL_SETTINGS,
   loadModelSettings,
+  loadScanPermission,
   loadThemeMode,
   saveModelSettings,
+  saveScanPermission,
   saveThemeMode,
 } from '../lib/settingsStorage';
 import { INITIAL_STRATEGY_STATE, strategyReducer, type StrategyState } from '../lib/strategyReducer';
@@ -22,6 +24,7 @@ import {
 } from '../lib/templateCache';
 import { DEFAULT_PROMPT_TEMPLATES } from '../prompts/templates';
 import type {
+  EnvironmentScanResult,
   GenerationSession,
   ModelSettings,
   PromptTemplate,
@@ -49,6 +52,12 @@ interface IdeationContextValue {
   templates: PromptTemplate[];
   saveTemplate: (template: PromptTemplate) => Promise<void>;
   resetTemplates: () => Promise<void>;
+  scanPermissionGranted: boolean;
+  setScanPermissionGranted: (granted: boolean) => void;
+  sessionOpenRouterKey: string | null;
+  setSessionOpenRouterKey: (key: string | null) => void;
+  envScanResult: EnvironmentScanResult | null;
+  setEnvScanResult: (result: EnvironmentScanResult | null) => void;
 }
 
 const IdeationContext = createContext<IdeationContextValue | null>(null);
@@ -60,6 +69,12 @@ export function IdeationProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<ModelSettings>(() => loadModelSettings());
   const [theme, setThemeState] = useState<ThemeMode>(() => loadThemeMode());
   const [templates, setTemplates] = useState<PromptTemplate[]>(() => [...DEFAULT_PROMPT_TEMPLATES]);
+  const [scanPermissionGranted, setScanPermissionState] = useState<boolean>(() =>
+    loadScanPermission(),
+  );
+  // Session-only in-memory OpenRouter key (never persisted to localStorage)
+  const [sessionOpenRouterKey, setSessionOpenRouterKey] = useState<string | null>(null);
+  const [envScanResult, setEnvScanResult] = useState<EnvironmentScanResult | null>(null);
 
   useEffect(() => {
     applyThemeClass(theme);
@@ -78,13 +93,10 @@ export function IdeationProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const toggleStrategy = useCallback(
-    (id: StrategyId) => {
-      dispatch({ type: 'TOGGLE_STRATEGY', id });
-      trackEvent('strategy_changed', { strategy: id });
-    },
-    [],
-  );
+  const toggleStrategy = useCallback((id: StrategyId) => {
+    dispatch({ type: 'TOGGLE_STRATEGY', id });
+    trackEvent('strategy_changed', { strategy: id });
+  }, []);
 
   const toggleApplyAll = useCallback(() => {
     dispatch({ type: 'TOGGLE_APPLY_ALL' });
@@ -136,6 +148,15 @@ export function IdeationProvider({ children }: { children: React.ReactNode }) {
     setTemplates(reset);
   }, []);
 
+  const setScanPermissionGranted = useCallback((granted: boolean) => {
+    setScanPermissionState(granted);
+    saveScanPermission(granted);
+    if (!granted) {
+      setEnvScanResult(null);
+      setSessionOpenRouterKey(null);
+    }
+  }, []);
+
   return (
     <IdeationContext.Provider
       value={{
@@ -158,6 +179,12 @@ export function IdeationProvider({ children }: { children: React.ReactNode }) {
         templates,
         saveTemplate,
         resetTemplates,
+        scanPermissionGranted,
+        setScanPermissionGranted,
+        sessionOpenRouterKey,
+        setSessionOpenRouterKey,
+        envScanResult,
+        setEnvScanResult,
       }}
     >
       {children}
