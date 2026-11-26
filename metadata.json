@@ -1,0 +1,6 @@
+{
+  "name": "VentureForge",
+  "description": "Startup ideation workspace applying Micro-Niche Problem, Common Large-Scale Problem, and X-for-Y Adaptation strategies with streaming generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
